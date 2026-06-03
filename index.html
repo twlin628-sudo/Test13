@@ -271,6 +271,46 @@
     opacity: 0.85;
   }
 
+  /* text input */
+  #text-input-wrap {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  #text-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+    resize: none;
+    outline: none;
+    line-height: 1.5;
+    transition: border-color 0.15s;
+  }
+  #text-input:focus { border-color: var(--border2); }
+  #text-input::placeholder { color: var(--text3); }
+  #send-btn {
+    background: var(--accent-dim);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    color: var(--accent);
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    padding: 10px 16px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+    flex-shrink: 0;
+    height: 42px;
+  }
+  #send-btn:hover { background: rgba(232,255,90,0.2); }
+  #send-btn:disabled { opacity: 0.4; cursor: default; }
+
   /* error banner */
   #error-msg {
     font-size: 12px;
@@ -321,6 +361,12 @@
   </div>
 
   <div id="history"></div>
+
+  <!-- 文字輸入 -->
+  <div id="text-input-wrap">
+    <textarea id="text-input" placeholder="或直接打字輸入..." rows="2"></textarea>
+    <button id="send-btn" onclick="sendText()">送出</button>
+  </div>
 
 </div>
 
@@ -402,6 +448,7 @@ function thinkAnim() {
 function resetIdle() {
   state = 'idle';
   stopAnim();
+  setInputsDisabled(false);
   const btn = document.getElementById('mic-btn');
   btn.className = '';
   btn.innerHTML = '<i class="ti ti-microphone"></i>';
@@ -418,7 +465,12 @@ document.getElementById('mic-btn').addEventListener('click', () => {
   }
   if (state === 'thinking') return;
   if (state === 'speaking') { synth.cancel(); resetIdle(); return; }
-  if (state === 'listening') { if (recognition) recognition.stop(); return; }
+  if (state === 'listening') {
+    // 主動停止：先把 state 改掉，onend 才會送出
+    state = 'stopped';
+    if (recognition) recognition.stop();
+    return;
+  }
   startListen();
 });
 
@@ -431,14 +483,14 @@ function startListen() {
   recognition = new SR();
   recognition.lang = lang;
   recognition.interimResults = true;
-  recognition.continuous = false;
+  recognition.continuous = true;  // 持續錄音，不自動停止
   state = 'listening';
 
   const btn = document.getElementById('mic-btn');
   btn.className = 'listening';
   btn.innerHTML = '<i class="ti ti-square-filled"></i>';
   setStatus(lang === 'zh-TW' ? '聆聽中...' : 'Listening...');
-  setHint(lang === 'zh-TW' ? '說完後自動送出，或點停止' : 'Auto-submit when done, or tap to stop');
+  setHint(lang === 'zh-TW' ? '再按一次麥克風停止並送出' : 'Tap mic again to stop & send');
   talkAnim();
 
   const t = document.getElementById('transcript');
@@ -446,22 +498,29 @@ function startListen() {
   t.classList.add('show');
   tt.textContent = '';
 
+  let finalText = '';
   recognition.onresult = e => {
-    let final = '', interim = '';
+    let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) final += e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
       else interim += e.results[i][0].transcript;
     }
-    tt.textContent = final || interim;
+    tt.textContent = finalText || interim;
   };
 
   recognition.onerror = e => {
+    if (e.error === 'no-speech') return; // 忽略靜音錯誤，繼續錄
     showError('Error: ' + e.error);
     resetIdle();
   };
 
   recognition.onend = () => {
-    const text = tt.textContent.trim();
+    // continuous 模式下若非主動停止會自動重啟
+    if (state === 'listening') {
+      recognition.start();
+      return;
+    }
+    const text = finalText.trim() || tt.textContent.trim();
     if (text) sendToAI(text);
     else resetIdle();
   };
@@ -471,6 +530,7 @@ function startListen() {
 
 async function sendToAI(text) {
   state = 'thinking';
+  setInputsDisabled(true);
   const btn = document.getElementById('mic-btn');
   btn.className = 'thinking';
   btn.innerHTML = '<i class="ti ti-dots"></i>';
@@ -533,6 +593,35 @@ function addHistory(q, a) {
   div.innerHTML = `<div class="turn-q">${esc(q)}</div><div class="turn-a">${esc(a)}</div>`;
   h.prepend(div);
   while (h.children.length > 6) h.removeChild(h.lastChild);
+}
+
+function sendText() {
+  const input = document.getElementById('text-input');
+  const text = input.value.trim();
+  if (!text || state === 'thinking' || state === 'speaking') return;
+  input.value = '';
+  input.style.height = 'auto';
+  sendToAI(text);
+}
+
+// Enter 送出，Shift+Enter 換行
+document.addEventListener('DOMContentLoaded', () => {
+  const ti = document.getElementById('text-input');
+  ti.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendText();
+    }
+  });
+  ti.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+  });
+});
+
+function setInputsDisabled(disabled) {
+  document.getElementById('text-input').disabled = disabled;
+  document.getElementById('send-btn').disabled = disabled;
 }
 
 function esc(s) {
