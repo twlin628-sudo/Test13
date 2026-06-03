@@ -343,6 +343,13 @@ let synth = window.speechSynthesis;
 let state = 'idle'; // idle | listening | thinking | speaking
 let history = [];
 let animFrame = null;
+let ttsUnlocked = false;
+
+// iOS fix：定期 resume 防止 speechSynthesis 在背景自動暫停
+setInterval(() => {
+  if (!synth) return;
+  if (synth.speaking && synth.paused) synth.resume();
+}, 10000);
 
 function setLang(l) {
   lang = l;
@@ -403,6 +410,12 @@ function resetIdle() {
 }
 
 document.getElementById('mic-btn').addEventListener('click', () => {
+  // iOS fix：第一次點擊時同步解鎖 TTS
+  if (!ttsUnlocked && synth) {
+    const unlock = new SpeechSynthesisUtterance('');
+    synth.speak(unlock);
+    ttsUnlocked = true;
+  }
   if (state === 'thinking') return;
   if (state === 'speaking') { synth.cancel(); resetIdle(); return; }
   if (state === 'listening') { if (recognition) recognition.stop(); return; }
