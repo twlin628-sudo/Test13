@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>語音助理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0f0;
+    --text2: #888;
+    --text3: #555;
+    --accent: #e8ff5a;
+    --accent-dim: rgba(232,255,90,0.12);
+    --red: #ff5f5f;
+    --red-dim: rgba(255,95,95,0.12);
+    --blue: #5faaff;
+    --blue-dim: rgba(95,170,255,0.12);
+    --radius: 16px;
+    --radius-sm: 8px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', -apple-system, sans-serif;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 1.5rem;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  /* header */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.5rem;
+  }
+  #title {
+    font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  #model-tag {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--accent);
+    background: var(--accent-dim);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  /* language toggle */
+  #lang-row {
+    display: flex;
+    gap: 6px;
+  }
+  .lang-btn {
+    flex: 1;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    padding: 7px 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.02em;
+  }
+  .lang-btn:hover { border-color: var(--border2); color: var(--text); }
+  .lang-btn.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* visualizer */
+  #vis-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+  #vis {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+  }
+  .bar {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    height: 4px;
+    opacity: 0.25;
+    transition: height 0.07s ease, opacity 0.07s ease;
+    flex-shrink: 0;
+  }
+  #status {
+    font-size: 13px;
+    color: var(--text2);
+    text-align: center;
+    letter-spacing: 0.01em;
+    min-height: 18px;
+  }
+
+  /* mic button */
+  #mic-btn {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    color: var(--text);
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    flex-shrink: 0;
+  }
+  #mic-btn:hover { border-color: rgba(255,255,255,0.25); }
+  #mic-btn:active { transform: scale(0.95); }
+  #mic-btn.listening {
+    background: var(--red-dim);
+    border-color: var(--red);
+    color: var(--red);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  #mic-btn.thinking {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+    cursor: default;
+  }
+  #mic-btn.speaking {
+    background: var(--blue-dim);
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,95,95,0.3); }
+    50% { box-shadow: 0 0 0 10px rgba(255,95,95,0); }
+  }
+
+  #hint {
+    font-size: 12px;
+    color: var(--text3);
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.02em;
+  }
+
+  /* transcript */
+  #transcript {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.875rem 1rem;
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.6;
+    display: none;
+    min-height: 44px;
+  }
+  #transcript.show { display: block; }
+  #transcript-label {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  /* response */
+  #response-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.875rem 1rem;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  #response-wrap.show { display: flex; }
+  #response-label {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  #response-text {
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.75;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* history */
+  #history {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  #history::-webkit-scrollbar { display: none; }
+  .turn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .turn-q {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.5;
+    padding-left: 10px;
+    border-left: 2px solid var(--border2);
+  }
+  .turn-a {
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.6;
+    padding-left: 10px;
+    border-left: 2px solid var(--accent);
+    opacity: 0.85;
+  }
+
+  /* error banner */
+  #error-msg {
+    font-size: 12px;
+    color: var(--red);
+    background: var(--red-dim);
+    border: 1px solid rgba(255,95,95,0.2);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    display: none;
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+  }
+  #error-msg.show { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="header">
+    <span id="title">Voice Assistant</span>
+    <span id="model-tag">gemma4:e4b</span>
+  </div>
+
+  <div id="lang-row">
+    <button class="lang-btn active" onclick="setLang('zh-TW')" id="btn-zh">中文</button>
+    <button class="lang-btn" onclick="setLang('en-US')" id="btn-en">English</button>
+  </div>
+
+  <div id="vis-wrap">
+    <div id="vis"></div>
+    <div id="status">點麥克風開始說話</div>
+    <button id="mic-btn" aria-label="麥克風">
+      <i class="ti ti-microphone"></i>
+    </button>
+    <div id="hint">點一下說話，說完自動送出</div>
+  </div>
+
+  <div id="error-msg"></div>
+
+  <div id="transcript">
+    <div id="transcript-label">你說的</div>
+    <div id="transcript-text"></div>
+  </div>
+
+  <div id="response-wrap">
+    <div id="response-label">AI 回覆</div>
+    <div id="response-text"></div>
+  </div>
+
+  <div id="history"></div>
+
+</div>
+
+<script>
+const BASE = "https://spring-art-db47.twlin628.workers.dev";
+const MODEL = "gemma4:e4b";
+const BARS = 20;
+
+const vis = document.getElementById('vis');
+for (let i = 0; i < BARS; i++) {
+  const b = document.createElement('div');
+  b.className = 'bar';
+  vis.appendChild(b);
+}
+const bars = vis.querySelectorAll('.bar');
+
+let lang = 'zh-TW';
+let recognition = null;
+let synth = window.speechSynthesis;
+let state = 'idle'; // idle | listening | thinking | speaking
+let history = [];
+let animFrame = null;
+
+function setLang(l) {
+  lang = l;
+  document.getElementById('btn-zh').classList.toggle('active', l === 'zh-TW');
+  document.getElementById('btn-en').classList.toggle('active', l === 'en-US');
+  document.getElementById('status').textContent = l === 'zh-TW' ? '點麥克風開始說話' : 'Click mic to start';
+  document.getElementById('hint').textContent = l === 'zh-TW' ? '點一下說話，說完自動送出' : 'Tap once, auto-submit when done';
+}
+
+function setStatus(s) { document.getElementById('status').textContent = s; }
+function setHint(s) { document.getElementById('hint').textContent = s; }
+function showError(s) {
+  const el = document.getElementById('error-msg');
+  el.textContent = s; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+function stopAnim() {
+  if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+  bars.forEach(b => { b.style.height = '4px'; b.style.opacity = '0.25'; });
+}
+
+function talkAnim() {
+  stopAnim();
+  function frame() {
+    bars.forEach(b => {
+      b.style.height = (Math.random() * 42 + 4) + 'px';
+      b.style.opacity = (0.35 + Math.random() * 0.65).toFixed(2);
+    });
+    animFrame = requestAnimationFrame(() => setTimeout(frame, 75));
+  }
+  frame();
+}
+
+function thinkAnim() {
+  stopAnim();
+  let t = 0;
+  function frame() {
+    t += 0.12;
+    bars.forEach((b, i) => {
+      const h = 8 + Math.sin(t + i * 0.38) * 16;
+      b.style.height = h + 'px';
+      b.style.opacity = '0.45';
+    });
+    animFrame = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+function resetIdle() {
+  state = 'idle';
+  stopAnim();
+  const btn = document.getElementById('mic-btn');
+  btn.className = '';
+  btn.innerHTML = '<i class="ti ti-microphone"></i>';
+  setStatus(lang === 'zh-TW' ? '點麥克風開始說話' : 'Click mic to start');
+  setHint(lang === 'zh-TW' ? '點一下說話，說完自動送出' : 'Tap once, auto-submit when done');
+}
+
+document.getElementById('mic-btn').addEventListener('click', () => {
+  if (state === 'thinking') return;
+  if (state === 'speaking') { synth.cancel(); resetIdle(); return; }
+  if (state === 'listening') { if (recognition) recognition.stop(); return; }
+  startListen();
+});
+
+function startListen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showError(lang === 'zh-TW' ? '瀏覽器不支援語音辨識，請使用 Chrome' : 'Speech recognition not supported. Use Chrome.');
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = lang;
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  state = 'listening';
+
+  const btn = document.getElementById('mic-btn');
+  btn.className = 'listening';
+  btn.innerHTML = '<i class="ti ti-square-filled"></i>';
+  setStatus(lang === 'zh-TW' ? '聆聽中...' : 'Listening...');
+  setHint(lang === 'zh-TW' ? '說完後自動送出，或點停止' : 'Auto-submit when done, or tap to stop');
+  talkAnim();
+
+  const t = document.getElementById('transcript');
+  const tt = document.getElementById('transcript-text');
+  t.classList.add('show');
+  tt.textContent = '';
+
+  recognition.onresult = e => {
+    let final = '', interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    tt.textContent = final || interim;
+  };
+
+  recognition.onerror = e => {
+    showError('Error: ' + e.error);
+    resetIdle();
+  };
+
+  recognition.onend = () => {
+    const text = tt.textContent.trim();
+    if (text) sendToAI(text);
+    else resetIdle();
+  };
+
+  recognition.start();
+}
+
+async function sendToAI(text) {
+  state = 'thinking';
+  const btn = document.getElementById('mic-btn');
+  btn.className = 'thinking';
+  btn.innerHTML = '<i class="ti ti-dots"></i>';
+  thinkAnim();
+  setStatus(lang === 'zh-TW' ? '思考中...' : 'Thinking...');
+  setHint('');
+
+  const rw = document.getElementById('response-wrap');
+  const rt = document.getElementById('response-text');
+  rw.classList.add('show');
+  rt.textContent = '...';
+
+  history.push({ role: 'user', content: text });
+  if (history.length > 20) history = history.slice(-16);
+
+  try {
+    const res = await fetch(BASE + "/api/chat/completions", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: MODEL, messages: history, stream: false })
+    });
+    if (!res.ok) throw new Error('API ' + res.status);
+    const data = await res.json();
+    const reply = (data.choices?.[0]?.message?.content || '').trim();
+    if (!reply) throw new Error('empty response');
+    history.push({ role: 'assistant', content: reply });
+    rt.textContent = reply;
+    addHistory(text, reply);
+    speak(reply);
+  } catch (e) {
+    showError((lang === 'zh-TW' ? '錯誤：' : 'Error: ') + e.message);
+    rt.textContent = lang === 'zh-TW' ? '發生錯誤，請再試一次。' : 'Something went wrong. Please try again.';
+    resetIdle();
+  }
+}
+
+function speak(text) {
+  if (!synth) { resetIdle(); return; }
+  synth.cancel();
+  state = 'speaking';
+  const btn = document.getElementById('mic-btn');
+  btn.className = 'speaking';
+  btn.innerHTML = '<i class="ti ti-volume"></i>';
+  talkAnim();
+  setStatus(lang === 'zh-TW' ? '朗讀中...' : 'Speaking...');
+  setHint(lang === 'zh-TW' ? '點麥克風可中斷，再問下一題' : 'Tap mic to stop, then ask next');
+
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = lang;
+  utt.rate = 1.0;
+  utt.onend = () => resetIdle();
+  utt.onerror = () => resetIdle();
+  synth.speak(utt);
+}
+
+function addHistory(q, a) {
+  const h = document.getElementById('history');
+  const div = document.createElement('div');
+  div.className = 'turn';
+  div.innerHTML = `<div class="turn-q">${esc(q)}</div><div class="turn-a">${esc(a)}</div>`;
+  h.prepend(div);
+  while (h.children.length > 6) h.removeChild(h.lastChild);
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>');
+}
+</script>
+</body>
+</html>
