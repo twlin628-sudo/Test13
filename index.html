@@ -87,6 +87,26 @@
     border-radius: 4px;
   }
 
+  /* model selector */
+  #model-select {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 3px 6px;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  #model-select option {
+    background: #1a1a1a;
+    color: #f0f0f0;
+    font-size: 12px;
+  }
+
   /* language toggle */
   #lang-row { display: flex; gap: 6px; }
   .lang-btn {
@@ -329,7 +349,10 @@
   <div id="top-section">
     <div id="header">
       <span id="title">Voice Assistant</span>
-      <span id="model-tag">gemma4:e4b</span>
+      <select id="model-select" onchange="setModel(this.value)">
+        <option value="gemma4:e4b">gemma4:e4b</option>
+        <option value="qwen3.5:9b">qwen3.5:9b</option>
+      </select>
     </div>
 
     <div id="lang-row">
@@ -369,7 +392,6 @@
 
 <script>
 const BASE = "https://spring-art-db47.twlin628.workers.dev";
-const MODEL = "gemma4:e4b";
 const BARS = 20;
 
 // 建立 visualizer bars
@@ -380,6 +402,16 @@ for (let i = 0; i < BARS; i++) {
   vis.appendChild(b);
 }
 const bars = vis.querySelectorAll('.bar');
+
+let MODEL = 'gemma4:e4b';
+
+function setModel(m) {
+  MODEL = m;
+  // 切換模型時清空對話歷史，避免不同模型混用 context
+  history = [];
+  document.getElementById('history').innerHTML = '';
+  document.getElementById('transcript').classList.remove('show');
+}
 
 let lang = 'zh-TW';
 let recognition = null;
